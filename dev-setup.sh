@@ -92,13 +92,13 @@ echo -e "${GREEN}✓${NC} Created $AGILE_DIR/sprints.json"
 
 # Create empty backlog.csv
 cat > "$AGILE_DIR/backlog.csv" << 'EOF'
-id,category,title,description,priority,phase,status,estimate_hours,owner
+id,category,title,description,priority,phase,status,estimate_hours,owner,agent_instructions
 EOF
 echo -e "${GREEN}✓${NC} Created $AGILE_DIR/backlog.csv"
 
-# Create empty current_sprint.csv
+# Create empty current_sprint.csv (includes agent_instructions + time-tracking columns)
 cat > "$AGILE_DIR/current_sprint.csv" << 'EOF'
-id,title,category,status,priority,owner,due_date,estimate_hours,progress_percent,dependencies,notes
+id,title,category,status,priority,owner,due_date,estimate_hours,progress_percent,dependencies,notes,agent_instructions,started_at,completed_at,actual_hours
 EOF
 echo -e "${GREEN}✓${NC} Created $AGILE_DIR/current_sprint.csv"
 
@@ -108,11 +108,19 @@ id,title,category,phase,completed_date,actual_hours,owner,notes
 EOF
 echo -e "${GREEN}✓${NC} Created $AGILE_DIR/completed_tasks.csv"
 
+# Optionally install the git pre-commit hook (only if the parent dir is a git repo)
+if [ -d ".git" ] && [ -d ".githooks" ]; then
+    git config core.hooksPath .githooks
+    chmod +x .githooks/* 2>/dev/null || true
+    echo -e "${GREEN}✓${NC} Enabled git hooks from .githooks/"
+fi
+
 echo ""
 echo -e "${GREEN}Setup complete!${NC}"
 echo ""
 echo "Next steps:"
 echo "  1. Open $AGILE_DIR/index.html in your browser"
+echo "     (or run 'python3 server.py' for live reload + REST API)"
 echo "  2. Add tasks via the Backlog panel (+ Add button)"
 echo "  3. Or edit the CSV files directly"
 echo ""

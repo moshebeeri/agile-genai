@@ -14,7 +14,13 @@
     "showStats": true,
     "showBacklog": false,
     "defaultView": "kanban",
-    "defaultTheme": "dark"
+    "defaultTheme": "dark",
+    "wipLimits": {
+      "in_progress": 3,
+      "needs_review": 5
+    },
+    "livePollSeconds": 5,
+    "serverApi": "auto"
   },
   "theme": {
     "dark": {

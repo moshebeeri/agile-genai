@@ -22,3 +22,21 @@ Thumbs.db
 *.tmp
 *.temp
 firebase-debug.log
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node artifacts
+node_modules/
+.next/
+
+# OS artifacts
+.DS_Store
+.github/.DS_Store

@@ -178,6 +178,15 @@
             box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
         }
 
+        .btn-success.dirty {
+            animation: pulse-dirty 1.6s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dirty {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.6); }
+            50% { box-shadow: 0 0 0 8px rgba(0, 255, 136, 0); }
+        }
+
         .btn-danger {
             background: linear-gradient(135deg, #ff4444 0%, #ff6b6b 100%);
             color: white;
@@ -264,6 +273,24 @@
         .column-in_progress .column-header {
             border-bottom-color: rgba(102, 126, 234, 0.3);
             background: rgba(102, 126, 234, 0.05);
+        }
+
+        .column-needs_review .column-header {
+            border-bottom-color: rgba(255, 165, 0, 0.3);
+            background: rgba(255, 165, 0, 0.05);
+        }
+
+        /* WIP limit visual states */
+        .column.wip-over .column-count {
+            background: rgba(255, 68, 68, 0.25);
+            color: #ff6b6b;
+            font-weight: 700;
+        }
+
+        .column.wip-at .column-count {
+            background: rgba(255, 165, 0, 0.25);
+            color: #ffa500;
+            font-weight: 700;
         }
 
         .column-completed .column-header {
@@ -534,6 +561,83 @@
             border-radius: 50%;
             border: none;
             box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .time-tracking {
+            margin-top: 25px;
+            padding: 16px;
+            background: rgba(102, 126, 234, 0.08);
+            border-radius: 10px;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .time-tracking-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .time-tracking-grid > div {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .tt-label {
+            font-size: 10px;
+            color: #909090;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .tt-value {
+            font-size: 13px;
+            color: #e0e0e0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        .tt-value.over-budget {
+            color: #ff6b6b;
+            font-weight: 700;
+        }
+
+        /* Markdown rendering inside remarks */
+        .remark-text p { margin: 0 0 6px 0; }
+        .remark-text code {
+            background: rgba(255,255,255,0.08);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12px;
+        }
+        .remark-text pre {
+            background: rgba(0,0,0,0.35);
+            padding: 10px 12px;
+            border-radius: 6px;
+            border-left: 3px solid #00d4ff;
+            overflow-x: auto;
+            margin: 6px 0;
+        }
+        .remark-text pre code {
+            background: transparent;
+            padding: 0;
+            font-size: 12px;
+            color: #d0d0d0;
+            white-space: pre;
+        }
+        .remark-text a { color: #00d4ff; text-decoration: underline; }
+        .remark-text strong { color: #fff; }
+        .remark-text em { font-style: italic; }
+
+        /* Agent instructions badge on task card */
+        .task-card .has-agent-instructions {
+            display: inline-block;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(0, 212, 255, 0.15);
+            color: #00d4ff;
+            margin-left: 6px;
         }
 
         .remarks-section {
@@ -875,7 +979,9 @@
             <div class="controls">
                 <button class="btn-complete-sprint" onclick="completeSprint()">✓ Complete Sprint</button>
                 <button class="btn-secondary" onclick="toggleBacklog()">📋 Backlog</button>
-                <button class="btn-primary" onclick="exportCSV()">💾 Export</button>
+                <button class="btn-success" id="save-to-disk-btn" onclick="saveToDisk()" style="display:none;">💽 Save to Disk</button>
+                <button class="btn-primary" onclick="exportCSV()">💾 CSV</button>
+                <button class="btn-primary" onclick="exportMarkdown()">📝 Markdown</button>
                 <button class="btn-secondary" onclick="toggleStats()">📈 Stats</button>
                 <button class="btn-secondary" onclick="toggleTheme()" id="theme-toggle">🌙 Dark</button>
                 <button class="btn-secondary" onclick="clearLocalStorage()">🗑️ Clear</button>
@@ -950,6 +1056,15 @@
                             <div class="column-count" id="count-in_progress">0</div>
                         </div>
                         <div class="tasks" data-status="in_progress" ondrop="handleDrop(event, 'in_progress')" ondragover="handleDragOver(event)"></div>
+                    </div>
+
+                    <!-- Needs Review Column -->
+                    <div class="column column-needs_review">
+                        <div class="column-header">
+                            <div class="column-title">👀 Needs Review</div>
+                            <div class="column-count" id="count-needs_review">0</div>
+                        </div>
+                        <div class="tasks" data-status="needs_review" ondrop="handleDrop(event, 'needs_review')" ondragover="handleDragOver(event)"></div>
                     </div>
 
                     <!-- Completed Column -->
@@ -1126,6 +1241,7 @@
                     <select id="modal-status" onchange="updateStatus(this.value)">
                         <option value="pending">Pending</option>
                         <option value="in_progress">In Progress</option>
+                        <option value="needs_review">Needs Review</option>
                         <option value="completed">Completed</option>
                         <option value="blocked">Blocked</option>
                     </select>
@@ -1177,6 +1293,23 @@
                 <textarea id="modal-description" style="min-height: 80px;" onchange="updateField('notes', this.value)"></textarea>
             </div>
 
+            <div class="form-group">
+                <label>Agent Instructions <span style="color:#909090; text-transform:none; font-weight:normal;">(specific guidance for the AI working on this task)</span></label>
+                <textarea id="modal-agent-instructions" style="min-height: 70px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;"
+                          placeholder="e.g., Use vanilla JS only. Don't touch the existing CSS variables. Add tests in tests/foo.test.js."
+                          onchange="updateField('agent_instructions', this.value)"></textarea>
+            </div>
+
+            <div class="time-tracking" id="modal-time-tracking">
+                <h3 style="font-size: 14px; margin-bottom: 12px; color: #e0e0e0;">⏱ Time Tracking</h3>
+                <div class="time-tracking-grid">
+                    <div><span class="tt-label">Started</span><span class="tt-value" id="tt-started">—</span></div>
+                    <div><span class="tt-label">Completed</span><span class="tt-value" id="tt-completed">—</span></div>
+                    <div><span class="tt-label">Estimate</span><span class="tt-value" id="tt-estimate">—</span></div>
+                    <div><span class="tt-label">Actual</span><span class="tt-value" id="tt-actual">—</span></div>
+                </div>
+            </div>
+
             <div class="remarks-section">
                 <h3 style="font-size: 14px; margin-bottom: 12px; color: #e0e0e0;">💬 Team Remarks</h3>
                 <div id="remarks-list" style="max-height: 200px; overflow-y: auto; margin-bottom: 15px;"></div>
@@ -1189,7 +1322,7 @@
                         <option value="AI Agent">AI Agent</option>
                     </select>
                 </div>
-                <textarea id="new-remark" placeholder="Add a remark..." style="min-height: 80px; margin-bottom: 10px;"></textarea>
+                <textarea id="new-remark" placeholder="Add a remark... (Markdown supported: **bold**, *italic*, `code`, ```fenced blocks```, [links](https://...))" style="min-height: 80px; margin-bottom: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;"></textarea>
                 <button class="btn-secondary" onclick="addRemark()" style="width: 100%;">Add Remark</button>
             </div>
 
@@ -1217,9 +1350,23 @@
         let config = {
             project: { name: 'Agile GenAI', title: 'Agile GenAI Sprint Dashboard' },
             files: { backlog: 'backlog.csv', currentSprint: 'current_sprint.csv', sprints: 'sprints.json' },
-            ui: { showStats: true, showBacklog: false },
+            ui: {
+                showStats: true,
+                showBacklog: false,
+                wipLimits: { in_progress: 0, needs_review: 0 },
+                livePollSeconds: 5,
+                serverApi: 'auto'
+            },
             team: { roles: [], categories: [], priorities: ['critical', 'high', 'medium', 'low'] }
         };
+
+        // Ordered list of kanban statuses (used for rendering + iteration)
+        const KANBAN_STATUSES = ['pending', 'in_progress', 'needs_review', 'completed', 'blocked'];
+
+        // Server API state (detected after first probe)
+        let serverApiAvailable = false;
+        let lastSprintCsvModified = null;
+        let hasUnsavedChanges = false;
 
         // Demo mode detection
         const isDemo = new URLSearchParams(window.location.search).get('demo') === 'true';
@@ -1842,9 +1989,14 @@
             }
         }
 
-        // Alias for backward compatibility
+        // Alias for backward compatibility — also marks the unsaved-changes flag
+        // so the "Save to Disk" button (when the server API is reachable) shows
+        // up as dirty and the live-poll knows not to clobber local edits.
         function saveTasksToLocalStorage() {
             saveToLocalStorage();
+            hasUnsavedChanges = true;
+            const btn = document.getElementById('save-to-disk-btn');
+            if (btn && serverApiAvailable) btn.classList.add('dirty');
         }
 
         function loadFromLocalStorage() {
@@ -1883,12 +2035,199 @@
                 : `<span>✓</span><span>${text}</span>`;
         }
 
-        // Auto-refresh every 5 seconds
+        // Auto-refresh: poll the current_sprint.csv URL via HEAD; if the
+        // Last-Modified header changes and the user has no unsaved edits,
+        // refetch and re-render. If they have unsaved edits, warn them and
+        // skip the reload to avoid clobbering their work.
         function startAutoRefresh() {
-            setInterval(() => {
-                // In a real app, this would fetch from server
-                // For now, just check localStorage for external changes
-            }, 5000);
+            const seconds = (config.ui && config.ui.livePollSeconds) || 5;
+            if (seconds <= 0) return;
+            setInterval(checkForRemoteCsvChange, seconds * 1000);
+            probeServerApi();
+        }
+
+        async function checkForRemoteCsvChange() {
+            try {
+                const url = config.files.currentSprint + '?t=' + Date.now();
+                const head = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+                if (!head.ok) return;
+                const modified = head.headers.get('Last-Modified') || head.headers.get('ETag');
+                if (!modified) return;
+                if (lastSprintCsvModified === null) {
+                    lastSprintCsvModified = modified;
+                    return;
+                }
+                if (modified === lastSprintCsvModified) return;
+                lastSprintCsvModified = modified;
+                if (hasUnsavedChanges) {
+                    setSyncIndicator('error', 'Remote CSV changed (unsaved local edits)');
+                    return;
+                }
+                setSyncIndicator('syncing', 'Reloading from disk...');
+                await loadCurrentSprintFromFile();
+                await loadBacklogFromFile();
+                setSyncIndicator('ready', 'Reloaded from CSV');
+            } catch (e) {
+                // Silently ignore — opened via file:// or transient network issue
+            }
+        }
+
+        // Detect whether server.py is running and expose REST endpoints.
+        // If so, show the "Save to Disk" button.
+        async function probeServerApi() {
+            const setting = config.ui && config.ui.serverApi;
+            if (setting === 'off') return;
+            try {
+                const r = await fetch('/api/tasks', { method: 'GET', cache: 'no-store' });
+                if (r.ok) {
+                    serverApiAvailable = true;
+                    const btn = document.getElementById('save-to-disk-btn');
+                    if (btn) btn.style.display = '';
+                }
+            } catch (e) {
+                serverApiAvailable = false;
+            }
+        }
+
+        async function saveToDisk() {
+            if (!serverApiAvailable) {
+                alert('Server API not detected. Run "python3 server.py" from the project root.');
+                return;
+            }
+            try {
+                setSyncIndicator('syncing', 'Saving to disk...');
+                const r = await fetch('/api/tasks/bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(tasks.map(stripRemarks))
+                });
+                if (!r.ok) {
+                    const err = await r.json().catch(() => ({ error: r.statusText }));
+                    throw new Error(err.error || 'unknown error');
+                }
+                hasUnsavedChanges = false;
+                const btn = document.getElementById('save-to-disk-btn');
+                if (btn) btn.classList.remove('dirty');
+                setSyncIndicator('ready', 'Saved to disk');
+            } catch (e) {
+                setSyncIndicator('error', 'Save failed: ' + e.message);
+            }
+        }
+
+        function stripRemarks(task) {
+            const copy = { ...task };
+            delete copy.remarks;
+            return copy;
+        }
+
+        // -------------------------------------------------------------------
+        // Markdown export
+        // -------------------------------------------------------------------
+        function exportMarkdown() {
+            const sprint = sprints.find(s => s.id === currentSprintId);
+            const md = buildSprintMarkdown(sprint, tasks);
+            const blob = new Blob([md], { type: 'text/markdown' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const safeName = (sprint && sprint.phase ? sprint.phase : 'sprint')
+                .replace(/[^a-zA-Z0-9_-]+/g, '_').toLowerCase();
+            a.download = `${safeName}_summary.md`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            setSyncIndicator('ready', 'Markdown exported');
+        }
+
+        function buildSprintMarkdown(sprint, sprintTasks) {
+            const title = sprint ? sprint.name : 'Sprint Summary';
+            const phase = sprint ? sprint.phase : '';
+            const dates = sprint ? `${sprint.startDate || '?'} → ${sprint.endDate || '?'}` : '';
+            const total = sprintTasks.length;
+            const completed = sprintTasks.filter(t => t.status === 'completed').length;
+            const totalHours = sprintTasks.reduce((s, t) => s + parseFloat(t.estimate_hours || 0), 0);
+            const actualHours = sprintTasks.reduce((s, t) => s + parseFloat(t.actual_hours || 0), 0);
+            const velocity = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            const sections = {
+                completed: '✅ Completed',
+                in_progress: '🔄 In Progress',
+                needs_review: '👀 Needs Review',
+                blocked: '🚫 Blocked',
+                pending: '📋 Pending'
+            };
+
+            let md = `# ${title}\n\n`;
+            if (phase) md += `**Phase:** ${phase}  \n`;
+            if (dates) md += `**Dates:** ${dates}  \n`;
+            md += `**Velocity:** ${completed}/${total} tasks (${velocity}%)  \n`;
+            md += `**Hours:** ${actualHours.toFixed(1)}h actual / ${totalHours.toFixed(1)}h estimated\n\n`;
+
+            Object.entries(sections).forEach(([status, heading]) => {
+                const rows = sprintTasks.filter(t => t.status === status);
+                if (rows.length === 0) return;
+                md += `## ${heading} (${rows.length})\n\n`;
+                rows.forEach(t => {
+                    const actual = t.actual_hours ? ` — ${t.actual_hours}h actual` : '';
+                    md += `- **${t.id}** ${t.title} _(${t.priority}, ${t.estimate_hours || 0}h est${actual})_\n`;
+                    if (t.notes) md += `  - ${t.notes.replace(/\n+/g, ' ')}\n`;
+                    if (t.agent_instructions) {
+                        md += `  - 🤖 *agent:* ${t.agent_instructions.replace(/\n+/g, ' ')}\n`;
+                    }
+                    if (t.remarks && t.remarks.length) {
+                        t.remarks.forEach(r => {
+                            md += `  - 💬 _${r.author}:_ ${r.text.replace(/\n+/g, ' ')}\n`;
+                        });
+                    }
+                });
+                md += '\n';
+            });
+
+            md += `---\n*Generated ${new Date().toISOString()} by Agile GenAI.*\n`;
+            return md;
+        }
+
+        // -------------------------------------------------------------------
+        // Minimal markdown renderer for remarks (no external deps).
+        // Handles: fenced code blocks ```lang ... ```, inline `code`,
+        // **bold**, *italic*, [text](url), and paragraph breaks.
+        // -------------------------------------------------------------------
+        function renderMarkdown(src) {
+            if (!src) return '';
+            const escape = s => s
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            // 1. Extract fenced code blocks. Use a placeholder padded with blank
+            //    lines so the fence becomes its own paragraph after the split.
+            const fences = [];
+            src = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+                fences.push({ lang, code });
+                return '\n\nFENCEMARK' + (fences.length - 1) + 'FENCEMARK\n\n';
+            });
+
+            let out = escape(src);
+
+            // 2. Inline transforms (placeholders are alpha-numeric, safe).
+            out = out
+                .replace(/`([^`\n]+)`/g, (_, code) => '<code>' + escape(code) + '</code>')
+                .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+                .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+                    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+            // 3. Split into paragraphs; fence placeholders become <pre><code>.
+            return out.split(/\n\n+/).map(chunk => {
+                const trimmed = chunk.trim();
+                const m = trimmed.match(/^FENCEMARK(\d+)FENCEMARK$/);
+                if (m) {
+                    const f = fences[parseInt(m[1], 10)];
+                    const cls = f.lang ? ' class="language-' + escape(f.lang) + '"' : '';
+                    return '<pre><code' + cls + '>' + escape(f.code) + '</code></pre>';
+                }
+                if (!trimmed) return '';
+                return '<p>' + chunk.replace(/\n/g, '<br>') + '</p>';
+            }).join('');
         }
 
         // CSV loading and parsing - robust parser handling quoted fields
@@ -1943,24 +2282,38 @@
 
         // Render Kanban board
         function renderKanban() {
-            const statuses = ['pending', 'in_progress', 'completed', 'blocked'];
-
-            statuses.forEach(status => {
+            KANBAN_STATUSES.forEach(status => {
                 const tasksDiv = document.querySelector(`.tasks[data-status="${status}"]`);
                 const countSpan = document.querySelector(`#count-${status}`);
+                if (!tasksDiv || !countSpan) return;
                 tasksDiv.innerHTML = '';
 
                 const statusTasks = tasks.filter(t => t.status === status);
-                countSpan.textContent = statusTasks.length;
+                const limit = wipLimitFor(status);
+                let label = String(statusTasks.length);
+                if (limit > 0) label += ` / ${limit}`;
+                countSpan.textContent = label;
+
+                const column = tasksDiv.closest('.column');
+                if (column) {
+                    column.classList.remove('wip-at', 'wip-over');
+                    if (limit > 0) {
+                        if (statusTasks.length > limit) column.classList.add('wip-over');
+                        else if (statusTasks.length === limit) column.classList.add('wip-at');
+                    }
+                }
 
                 statusTasks.forEach(task => {
                     const card = createTaskCard(task);
                     tasksDiv.appendChild(card);
                 });
-
-                tasksDiv.addEventListener('dragover', handleDragOver);
-                tasksDiv.addEventListener('drop', e => handleDrop(e, status));
             });
+        }
+
+        function wipLimitFor(status) {
+            const limits = (config.ui && config.ui.wipLimits) || {};
+            const v = parseInt(limits[status] || 0, 10);
+            return isFinite(v) && v > 0 ? v : 0;
         }
 
         // Create task card
@@ -1973,8 +2326,14 @@
             const progressBar = task.status === 'in_progress' ?
                 `<div class="progress-bar"><div class="progress-fill" style="width: ${task.progress_percent}%"></div></div>` : '';
 
+            const agentBadge = task.agent_instructions
+                ? '<span class="has-agent-instructions" title="Has agent instructions">🤖 AI</span>'
+                : '';
+            const actualLabel = task.actual_hours
+                ? `<span title="Actual time spent">⏱ ${task.actual_hours}h</span>`
+                : `<span>${task.due_date || ''}</span>`;
             card.innerHTML = `
-                <div class="task-id">${task.id}</div>
+                <div class="task-id">${task.id}${agentBadge}</div>
                 <div class="task-title">${task.title}</div>
                 <div class="task-meta">
                     <span class="badge priority">${task.priority}</span>
@@ -1982,8 +2341,8 @@
                 </div>
                 ${progressBar}
                 <div class="task-footer">
-                    <span>${task.estimate_hours}h</span>
-                    <span>${task.due_date}</span>
+                    <span>${task.estimate_hours}h est</span>
+                    ${actualLabel}
                 </div>
             `;
 
@@ -2018,6 +2377,13 @@
             const taskId = e.dataTransfer.getData('text/plain');
             const source = e.dataTransfer.getData('source');
 
+            // WIP limit enforcement (applies to both backlog drops and intra-board moves)
+            if (!confirmWipLimit(status, taskId)) {
+                setSyncIndicator('error', 'WIP limit reached');
+                setTimeout(() => setSyncIndicator('ready', 'Ready'), 2000);
+                return;
+            }
+
             if (source === 'backlog') {
                 // Add task from backlog to sprint
                 const backlogTask = backlogTasks.find(t => t.id === taskId);
@@ -2027,15 +2393,18 @@
                         status: status,
                         progress_percent: status === 'in_progress' ? 25 : 0,
                         dependencies: '',
-                        notes: backlogTask.description
+                        notes: backlogTask.description,
+                        agent_instructions: backlogTask.agent_instructions || '',
+                        started_at: '',
+                        completed_at: '',
+                        actual_hours: ''
                     };
+                    applyStatusSideEffects(sprintTask, null, status);
                     tasks.push(sprintTask);
-                    saveTasksToLocalStorage();
-                    setSyncIndicator('syncing', 'Added to sprint...');
-                    setTimeout(() => setSyncIndicator('ready', 'Saved'), 1000);
+                    persistAfterChange('Added to sprint...');
                     renderKanban();
                     updateStats();
-                    renderBacklog(); // Update backlog to show task is now in sprint
+                    renderBacklog();
                 }
                 return;
             }
@@ -2045,16 +2414,69 @@
                 const cardTaskId = draggedCard.dataset.id;
                 const task = tasks.find(t => t.id === cardTaskId);
                 if (task) {
+                    const prev = task.status;
                     task.status = status;
-                    if (status === 'in_progress') {
+                    if (status === 'in_progress' && !task.progress_percent) {
                         task.progress_percent = 25;
                     }
-                    saveTasksToLocalStorage();
-                    setSyncIndicator('syncing', 'Saving...');
-                    setTimeout(() => setSyncIndicator('ready', 'Saved'), 1000);
+                    applyStatusSideEffects(task, prev, status);
+                    persistAfterChange();
                     renderKanban();
                     updateStats();
                 }
+            }
+        }
+
+        // Block a drop if it would exceed the configured WIP limit for that column.
+        // Returns true if the drop should proceed.
+        function confirmWipLimit(status, incomingTaskId) {
+            const limit = wipLimitFor(status);
+            if (limit <= 0) return true;
+            const current = tasks.filter(t => t.status === status && t.id !== incomingTaskId).length;
+            if (current < limit) return true;
+            return confirm(
+                `WIP limit reached for ${status.replace('_', ' ')} (${current}/${limit}).\n\n` +
+                `Move anyway?`
+            );
+        }
+
+        // Stamp started_at / completed_at and compute actual_hours on status transitions.
+        function applyStatusSideEffects(task, prevStatus, newStatus) {
+            const nowIso = new Date().toISOString();
+            if (newStatus === 'in_progress' && !task.started_at) {
+                task.started_at = nowIso;
+            }
+            if (newStatus === 'completed') {
+                if (!task.started_at) task.started_at = nowIso;
+                if (!task.completed_at) task.completed_at = nowIso;
+                if (!task.actual_hours && task.started_at) {
+                    const ms = new Date(task.completed_at) - new Date(task.started_at);
+                    if (ms >= 0) {
+                        task.actual_hours = (ms / 3600000).toFixed(2);
+                    }
+                }
+                task.progress_percent = 100;
+            }
+            // Reopening a completed task wipes its completed_at so a later
+            // re-completion captures the new finish time.
+            if (prevStatus === 'completed' && newStatus !== 'completed') {
+                task.completed_at = '';
+                task.actual_hours = '';
+            }
+        }
+
+        // Save to localStorage + push to disk if server API is available.
+        function persistAfterChange(message) {
+            saveTasksToLocalStorage();
+            hasUnsavedChanges = true;
+            const btn = document.getElementById('save-to-disk-btn');
+            if (btn && serverApiAvailable) btn.classList.add('dirty');
+            if (message) {
+                setSyncIndicator('syncing', message);
+                setTimeout(() => setSyncIndicator('ready', 'Saved'), 1000);
+            } else {
+                setSyncIndicator('syncing', 'Saving...');
+                setTimeout(() => setSyncIndicator('ready', 'Saved'), 800);
             }
         }
 
@@ -2064,6 +2486,7 @@
             document.getElementById('modal-id').textContent = task.id;
             document.getElementById('modal-title').value = task.title;
             document.getElementById('modal-description').value = task.notes || '';
+            document.getElementById('modal-agent-instructions').value = task.agent_instructions || '';
             document.getElementById('modal-progress').value = task.progress_percent || 0;
             document.getElementById('progress-display').textContent = (task.progress_percent || 0) + '%';
             document.getElementById('modal-estimate').value = task.estimate_hours || 0;
@@ -2084,8 +2507,23 @@
             const dueDate = task.due_date ? task.due_date.split('T')[0] : '';
             document.getElementById('modal-due').value = dueDate;
 
+            renderTimeTracking(task);
             renderRemarks();
             document.getElementById('task-modal').classList.add('active');
+        }
+
+        function renderTimeTracking(task) {
+            const fmt = iso => iso ? new Date(iso).toLocaleString() : '—';
+            document.getElementById('tt-started').textContent = fmt(task.started_at);
+            document.getElementById('tt-completed').textContent = fmt(task.completed_at);
+            document.getElementById('tt-estimate').textContent = (task.estimate_hours || '—') + (task.estimate_hours ? 'h' : '');
+            const actualEl = document.getElementById('tt-actual');
+            actualEl.textContent = task.actual_hours ? task.actual_hours + 'h' : '—';
+            actualEl.classList.remove('over-budget');
+            if (task.actual_hours && task.estimate_hours &&
+                parseFloat(task.actual_hours) > parseFloat(task.estimate_hours)) {
+                actualEl.classList.add('over-budget');
+            }
         }
 
         function setSelectValue(selectId, value) {
@@ -2123,20 +2561,27 @@
         }
 
         function updateStatus(value) {
-            if (currentTask) {
-                currentTask.status = value;
-
-                // Also update backlog task
-                const backlogTask = backlogTasks.find(t => t.id === currentTask.id);
-                if (backlogTask) {
-                    backlogTask.status = value;
-                    renderBacklog();
-                }
-
-                updateStats();
-                renderKanban();
-                saveTasksToLocalStorage();
+            if (!currentTask) return;
+            // WIP limit check when transitioning into a limited column from the modal
+            if (currentTask.status !== value && !confirmWipLimit(value, currentTask.id)) {
+                // Roll the dropdown back to the actual current status
+                document.getElementById('modal-status').value = currentTask.status;
+                return;
             }
+            const prev = currentTask.status;
+            currentTask.status = value;
+            applyStatusSideEffects(currentTask, prev, value);
+            renderTimeTracking(currentTask);
+
+            const backlogTask = backlogTasks.find(t => t.id === currentTask.id);
+            if (backlogTask) {
+                backlogTask.status = value;
+                renderBacklog();
+            }
+
+            updateStats();
+            renderKanban();
+            persistAfterChange();
         }
 
         function updatePriority(value) {
@@ -2167,6 +2612,8 @@
                         backlogTask.description = value;
                     } else if (field === 'estimate_hours') {
                         backlogTask.estimate_hours = value;
+                    } else if (field === 'agent_instructions') {
+                        backlogTask.agent_instructions = value;
                     } else if (['title', 'category', 'priority', 'status', 'owner'].includes(field)) {
                         backlogTask[field] = value;
                     }
@@ -2295,10 +2742,12 @@
                 const date = new Date(remark.timestamp).toLocaleString();
                 const div = document.createElement('div');
                 div.className = 'remark';
+                const author = (remark.author || '')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 div.innerHTML = `
                     <div class="remark-time">${date}</div>
-                    <div class="remark-author">${remark.author}</div>
-                    <div class="remark-text">${remark.text}</div>
+                    <div class="remark-author">${author}</div>
+                    <div class="remark-text">${renderMarkdown(remark.text || '')}</div>
                 `;
                 remarksList.appendChild(div);
             });
@@ -2356,14 +2805,33 @@
             setSyncIndicator('ready', 'Exported');
         }
 
+        // Canonical column order for the sprint CSV so external tools (server.py,
+        // breakdown_epic.py) and the dashboard agree on shape.
+        const SPRINT_CSV_COLUMNS = [
+            'id', 'title', 'category', 'status', 'priority', 'owner',
+            'due_date', 'estimate_hours', 'progress_percent', 'dependencies',
+            'notes', 'agent_instructions', 'started_at', 'completed_at',
+            'actual_hours'
+        ];
+
         function convertToCSV(data) {
             if (!data || data.length === 0) return '';
 
-            const headers = Object.keys(data[0]).filter(k => k !== 'remarks');
+            // Start from the canonical order, then append any extra keys we see
+            const extras = [];
+            data.forEach(row => {
+                Object.keys(row).forEach(k => {
+                    if (k === 'remarks') return;
+                    if (!SPRINT_CSV_COLUMNS.includes(k) && !extras.includes(k)) {
+                        extras.push(k);
+                    }
+                });
+            });
+            const headers = [...SPRINT_CSV_COLUMNS, ...extras];
             const csvHeaders = headers.join(',');
             const csvRows = data.map(row => {
                 return headers.map(header => {
-                    const value = row[header] || '';
+                    const value = row[header] != null ? row[header] : '';
                     return `"${value.toString().replace(/"/g, '""')}"`;
                 }).join(',');
             });

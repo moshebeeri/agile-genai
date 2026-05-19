@@ -59,7 +59,7 @@ TASK-001,Implement Login,Backend,completed,high,AI Agent,2025-01-10,4,100,"",Log
 | id | Unique task identifier | e.g., TASK-001, FEAT-002 |
 | title | Short task name | e.g., "Implement Login" |
 | category | Task type | Backend, Frontend, Bug, Feature, etc. |
-| status | Current state | `pending`, `in_progress`, `completed`, `blocked` |
+| status | Current state | `pending`, `in_progress`, `needs_review`, `completed`, `blocked` |
 | priority | Importance | `critical`, `high`, `medium`, `low` |
 | owner | Assigned to | e.g., "AI Agent", "Developer" |
 | due_date | Target date | YYYY-MM-DD format |
@@ -67,6 +67,18 @@ TASK-001,Implement Login,Backend,completed,high,AI Agent,2025-01-10,4,100,"",Log
 | progress_percent | Completion % | 0-100 |
 | dependencies | Blocking tasks | Comma-separated task IDs |
 | notes | Context/updates | Free text |
+| agent_instructions | Per-task guidance for AI | Free text — read this BEFORE working a task |
+| started_at | Auto-stamped on `in_progress` | ISO 8601 |
+| completed_at | Auto-stamped on `completed` | ISO 8601 |
+| actual_hours | Auto-computed on completion | Number |
+
+### Status Reference
+
+- **pending** — not started yet.
+- **in_progress** — actively being worked on by someone (you, if you set it).
+- **needs_review** — your work is done but a human must validate before it can be marked complete. **Don't idle here** — move to the next pending task.
+- **completed** — fully done.
+- **blocked** — can't proceed; explain why in `notes`.
 
 ### backlog.csv
 | Column | Description |

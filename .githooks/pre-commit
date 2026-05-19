@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Agile GenAI pre-commit hook.
+#
+# Reminds the committer if they staged source-code changes but did NOT update
+# any of the agile CSV files (current_sprint.csv / backlog.csv / completed_tasks.csv).
+#
+# The hook only warns — it never blocks the commit. Set
+#   AGILE_GENAI_HOOK_STRICT=1
+# in the environment to make it fail the commit instead.
+#
+# Bypass for a one-off commit with:
+#   git commit --no-verify
+#
+# Install: pointed at via `git config core.hooksPath .githooks` (see dev-setup.sh)
+
+set -euo pipefail
+
+# Files staged for commit
+staged=$(git diff --cached --name-only --diff-filter=ACMR || true)
+[ -z "$staged" ] && exit 0
+
+# Did this commit touch any CSV tracking file?
+csv_changed=$(printf '%s\n' "$staged" | grep -E '(^|/)(current_sprint|backlog|completed_tasks)\.csv$' || true)
+
+# Did this commit touch any code/doc that "should" have a tracking entry?
+# We deliberately exclude tracking files, dotfiles, and the dashboard HTML itself
+# from "code" so a CSV-only commit doesn't nag.
+code_changed=$(printf '%s\n' "$staged" \
+    | grep -vE '(^|/)(current_sprint|backlog|completed_tasks)\.csv$' \
+    | grep -E '\.(py|js|ts|tsx|jsx|go|rs|java|rb|php|c|cc|cpp|h|hpp|sh|sql)$' \
+    || true)
+
+if [ -n "$code_changed" ] && [ -z "$csv_changed" ]; then
+    echo ""
+    echo "------------------------------------------------------------"
+    echo "[agile-genai] You staged source changes without updating an"
+    echo "              agile CSV. Did you forget to mark a task in"
+    echo "              current_sprint.csv as in_progress or completed?"
+    echo ""
+    echo "Staged code files:"
+    printf '  - %s\n' $code_changed
+    echo ""
+    echo "To proceed anyway:  git commit --no-verify"
+    echo "To enforce blocking: export AGILE_GENAI_HOOK_STRICT=1"
+    echo "------------------------------------------------------------"
+    if [ "${AGILE_GENAI_HOOK_STRICT:-0}" = "1" ]; then
+        exit 1
+    fi
+fi
+
+exit 0

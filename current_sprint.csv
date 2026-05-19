@@ -1,1 +1,1 @@
-id,title,category,status,priority,owner,due_date,estimate_hours,progress_percent,dependencies,notes
+id,title,category,status,priority,owner,due_date,estimate_hours,progress_percent,dependencies,notes,agent_instructions,started_at,completed_at,actual_hours
